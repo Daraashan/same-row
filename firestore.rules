@@ -1,0 +1,61 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // One private document per person. Nobody else can read or change it.
+    match /diaries/{uid} {
+      allow get, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['z', 'n', 'v'])
+        && request.resource.data.z is string
+        && request.resource.data.n is int
+        && request.resource.data.v is int;
+    }
+
+    // Shared reviews: one per person for each film, show, album or book.
+    // Anyone signed in can read them. Only the person who wrote one can change or remove it.
+    match /titles/{title}/reviews/{uid} {
+      function mine() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+      // To stop someone posting, add a document to "blocked" in the console with their uid as its name.
+      function allowed() {
+        return !exists(/databases/$(database)/documents/blocked/$(request.auth.uid));
+      }
+      function good() {
+        let d = request.resource.data;
+        return title.size() <= 200
+          && d.keys().hasOnly(['name', 'half', 'line', 'at'])
+          && d.keys().hasAll(['name', 'half', 'line', 'at'])
+          && d.name is string && d.name.size() > 0 && d.name.size() <= 30
+          && d.line is string && d.line.size() <= 200
+          && d.half is int && d.half >= 0 && d.half <= 10
+          && (d.half > 0 || d.line.size() > 0);
+      }
+      allow read: if request.auth != null;
+      allow create: if mine() && good() && allowed()
+        && request.resource.data.at == request.time;
+      allow update: if mine() && good() && allowed()
+        && (request.resource.data.at == request.time || request.resource.data.at == resource.data.at);
+      allow delete: if mine();
+    }
+
+    // Reports: people can send one for each review, and only the project owner can read them, in the console.
+    match /reports/{id} {
+      function fine() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['title', 'about', 'from', 'film', 'name', 'line', 'at'])
+          && d.keys().hasAll(['title', 'about', 'from', 'film', 'name', 'line', 'at'])
+          && d.from == request.auth.uid
+          && d.title is string && d.title.size() <= 200
+          && d.about is string && d.about.size() <= 128
+          && id == d.title + '~' + d.about + '~' + d.from
+          && d.film is string && d.film.size() <= 300
+          && d.name is string && d.name.size() <= 30
+          && d.line is string && d.line.size() <= 200
+          && d.at == request.time;
+      }
+      allow create: if request.auth != null && fine();
+    }
+  }
+}

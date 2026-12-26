@@ -1,0 +1,25 @@
+# the app's signing key and its password: never upload these
+android/signing/
+*.jks
+*.keystore
+password.txt
+.env*
+
+# made by android/build.py
+android/build/
+*.apk
+
+# old backups
+/v[0-9]*/
+
+# mock pages and pictures
+/redesign*
+/reviews.*
+/watching.*
+/new-look*
+/login.html
+/import.html
+/icons.html
+/_*.html
+
+.DS_Store
