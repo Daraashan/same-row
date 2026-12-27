@@ -6,7 +6,8 @@ const pad=n=>String(n).padStart(2,'0'),iso=d=>`${d.getFullYear()}-${pad(d.getMon
 const TODAY=iso(new Date()),YDAY=iso(new Date(Date.now()-864e5)),YEAR=TODAY.slice(0,4);
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const samples=()=>({log:LOG.map(([id,date,stars,line],n)=>({n:n+1,id,date,stars,line})),later:[...LATER],four:[...FOUR],items:[],demo:true});
+const samples=()=>({log:LOG.map(([id,date,stars,line],n)=>({n:n+1,id,date,stars,line})),later:[...LATER],four:[...FOUR],items:[],demo:true,
+  watch:{sev:{s:1,e:9,at:3,tv:'44933'},bear:{s:2,e:2,at:2,tv:'54198'},succ:{s:4,e:1,at:1,tv:'23470'}}});
 let S;try{S=JSON.parse(localStorage.getItem(KEY))}catch{}
 if(!S||!Array.isArray(S.log))S=DEMO?samples():{log:[],later:[],four:[],items:[],demo:false};
 if(S.demo&&!DEMO){ /* older versions started with samples: take them out, keep what the person added */
@@ -102,10 +103,14 @@ function round(more){
 const options=x=>{const own=new Set([...S.log.map(e=>e.id),...S.later]),rk=i=>S.demo||own.has(i.id)?0:1;return[...Object.values(by).filter(i=>i.k===by[x.id].k&&i.id!==x.id&&i.img).sort((a,b)=>rk(a)-rk(b)||hash(a.id+x.k)-hash(b.id+x.k)).slice(0,3),by[x.id]].sort((a,b)=>hash(x.k+a.id)-hash(x.k+b.id))};
 function memory(){
   const r=round();if(!r)return'';const{g,x}=r,i=by[x.id];
-  const when=`${MON[+x.date.slice(5,7)-1]}${x.date.slice(0,4)===YEAR?'':' '+x.date.slice(0,4)}`;
-  return`<section class="memory" aria-label="Guess what this was about"><p class="sm">You wrote this in ${when}.${g.won?'':` Which ${KIND[i.k].toLowerCase()}?`}</p><p class="q">${esc(x.line)}</p>${g.won
-    ?`<div class="sol">${cv(i,1)}<div><h2 class="h2">${esc(i.t)}</h2><p class="sm">${esc(who(i))}</p></div></div><p class="say" role="status">${['You got it first time.','Got it on the second go.'][g.no.length]||'Found it.'}</p><div class="two" style="margin-top:12px"><button class="btn soft" data-e="${x.n}">Open</button><button class="btn soft" data-more>One more</button></div>`
-    :`<div class="four">${options(x).map(o=>`<button data-guess="${esc(o.id)}" aria-label="${esc(o.t)}"${g.no.includes(o.id)?' class="no" aria-disabled="true"':''}>${cv(o,1)}</button>`).join('')}</div>${g.no.length?'<p class="say" role="status">Not that one.</p>':''}`}</section>`;
+  const date=d8(x.date).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+  const book=ico('<path d="M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1v14"/>');
+  const prompt=`${g.no.length?'Try again. ':''}Which ${KIND[i.k].toLowerCase()} were you writing about?`;
+  return`<section class="memory" aria-label="Guess what this was about">
+    <div class="diary-date"><h2>${book}From your diary</h2><time datetime="${esc(x.date)}">${date}</time></div>
+    <p class="q">“${esc(x.line)}”</p>${g.won
+    ?`<div class="sol">${cv(i,1)}<div><h2 class="h2">${esc(i.t)}</h2><p class="sm">${esc(who(i))}</p>${stars(x.stars)}</div></div><p class="say" role="status">${['You got it first time.','Got it on the second go.'][g.no.length]||'Found it.'}</p><div class="two" style="margin-top:12px"><button class="btn soft" data-e="${x.n}">Open</button><button class="btn soft" data-more>One more</button></div>`
+    :`<p class="prompt" role="status">${prompt}</p><div class="four">${options(x).map(o=>`<button data-guess="${esc(o.id)}" aria-label="${esc(o.t)}"${g.no.includes(o.id)?' class="no" aria-disabled="true"':''}>${cv(o,1)}</button>`).join('')}</div>`}</section>`;
 }
 function guess(b){
   const{g,x}=round(),id=b.dataset.guess;if(g.no.includes(id)||g.won)return;
@@ -117,11 +122,24 @@ function trending(){const k=[TREND.at,S.log.length,S.later.length].join();if(tr.
 const soon=i=>!!i.rel&&i.rel>iso(new Date(Date.now()+3*864e5));
 const outs=i=>i.rel?(i.rel>TODAY?'Coming ':'Out ')+fmt(i.rel,{day:'numeric',month:'short'}):String(i.y||'');
 const logos={};
+const homeBar=`<header class="home-bar"><h1 class="brand"><img src="icon/icon.svg" alt="">Same Row</h1><button class="ic" data-search aria-label="Search">${ico(I.find)}</button></header>`;
+const check=ico('<path d="M4.5 12.5 9.5 17 20 6.5"/>');
 function hero(){
-  const i=trending()[0];if(!i)return'';const id=tt(i),e=mine(i.id);
-  return`<section class="hero"><div class="art"><img src="${esc(still(i)||i.img)}" alt="" data-p="${esc(i.img)}" onerror="this.onerror=null;this.src=this.dataset.p"></div><span class="brand">Same Row</span>${id?`<img class="logo" crossorigin="anonymous" src="https://live.metahub.space/logo/medium/${id}/img" alt="${esc(i.t)}" onload="trim(this)" onerror="plain(this)">`:`<h1 class="name">${esc(i.t)}</h1>`}<p class="why">Most looked up in ${esc(TREND.place())} this week</p><p class="sm">${esc([i.by,outs(i)].filter(Boolean).join(', ').replace(/, (Out|Coming) /,(m,w)=>`, ${w.toLowerCase()} `))}</p><div class="do">${e?`<button class="btn" data-e="${e.n}">In your diary</button>`:soon(i)?'':`<button class="btn" data-log="${esc(i.id)}">${DID.film}</button>`}${e?'':saveBtn(i,soon(i)?'':'soft')}</div><button class="over" data-want="${esc(i.id)}" aria-label="Open ${esc(i.t)}"></button></section>`;
+  const i=trending()[0];if(!i)return'';
+  const id=tt(i),e=mine(i.id),later=soon(i);
+  const meta=[i.by||TREND.list[0].by,i.rel&&i.rel>TODAY?outs(i):i.y||TREND.list[0].y,mins(ABOUT.get(i.id)?.t||TREND.list[0].minutes).trim()].filter(Boolean);
+  const action=e?`<button class="btn" data-e="${e.n}">${check}In your diary</button>`:
+    later?'':`<button class="btn" data-log="${esc(i.id)}">${check}${DID.film}</button>`;
+  return`<section class="hero">
+    <div class="art"><img src="${esc(still(i)||i.img)}" alt="" data-p="${esc(i.img)}" onerror="this.onerror=null;this.src=this.dataset.p"></div>
+    ${homeBar}
+    ${id?`<img class="logo" crossorigin="anonymous" src="https://live.metahub.space/logo/medium/${id}/img" alt="${esc(i.t)}" onload="trim(this)" onerror="plain(this)">`:`<h2 class="name">${esc(i.t)}</h2>`}
+    <p class="meta">${esc(meta.join('  ·  '))}</p>
+    <div class="do">${action}${e?'':saveBtn(i,later?'':'soft')}</div>
+    <button class="over" data-want="${esc(i.id)}" aria-label="Open ${esc(i.t)}"></button>
+  </section>`;
 }
-const plain=im=>{const h=document.createElement('h1');h.className='name'+(im.alt.length>16?' long':'');h.textContent=im.alt;im.replaceWith(h)};
+const plain=im=>{const h=document.createElement('h2');h.className='name'+(im.alt.length>16?' long':'');h.textContent=im.alt;im.replaceWith(h)};
 /* title art comes with empty space around it: cut that off so it sits on the margin, and turn black lettering white */
 function trim(im){
   const done=o=>{im.onload=null;im.src=o.u;im.classList.toggle('pale',o.pale);im.classList.add('ok')},key=im.src;if(logos[key])return done(logos[key]);
@@ -134,15 +152,24 @@ function trim(im){
 }
 const shelf=(l,sub)=>`<div class="shelf">${l.map(i=>`<button data-want="${esc(i.id)}" style="--r:${i.r||(i.k==='album'?1:.667)}">${cv(i,1)}<b>${esc(i.t)}</b>${sub?`<span class="sm">${esc(outs(i))}</span>`:''}</button>`).join('')}</div>`;
 const row=(e,first)=>{const i=by[e.id];return`<button class="row${first?' first':''}" data-e="${e.n}"><span class="dt"><b>${+e.date.slice(8)}</b><i>${d8(e.date).toLocaleDateString('en-IN',{weekday:'short'})}</i></span><span class="pic">${cv(i,1)}</span><span><strong>${esc(i.t)}</strong>${e.se?`<span class="sm">Season ${e.se}</span>`:''}${e.line?`<span class="ln">${esc(e.line)}</span>`:''}${stars(e.stars)}</span></button>`};
-const block=(t,to,body,c='')=>`<section class="block ${c}"><div class="head"><h2 class="h2">${t}</h2>${to?`<button class="txt" data-tab="${to}">See all</button>`:''}</div>${body}</section>`;
+const block=(t,action,body)=>`<section class="block"><div class="head"><h2 class="h2">${t}</h2>${action?`<button class="txt" ${action}>See all${ico(I.go)}</button>`:''}</div>${body}</section>`;
+const trendTitle=()=>DEMO?'Featured films':`Trending in ${esc(TREND.place())}`;
+function allTrending(){
+  const title=trendTitle(),items=trending().map(i=>`<button data-want="${esc(i.id)}">${cv(i,1)}<b>${esc(i.t)}</b><span class="sm">${esc(outs(i))}</span></button>`);
+  sheet(`${bar(title)}<div class="scroll"><div class="wall">${items.join('')}</div></div>`,title);
+}
 const start=`<h2 class="h2">What did you finish last?</h2><p>A film, a show, an album or a book. Add it and write one line about how it was.</p><button class="btn red" data-add>Add it</button><button class="btn soft" data-lb="in">Bring in Letterboxd</button>`;
 function home(){
-  const h=hero(),t=trending(),wait=!h&&!TREND.bad,recent=sorted().slice(0,3),sv=S.later.map(it).filter(Boolean).slice(0,10),p=[h||(wait?'<section class="hero wait" aria-busy="true"><div class="art"></div><span class="brand">Same Row</span></section>':'<div class="title"><h1 class="h1">Same Row</h1></div>')];
+  const h=hero(),t=trending(),recent=sorted().slice(0,8),sv=S.later.map(it).filter(Boolean).slice(0,10);
+  const p=[h||(TREND.bad?homeBar:`<section class="hero wait" aria-busy="true"><div class="art"></div>${homeBar}</section>`)];
   const w=watching();if(w)p.push(w);
-  if(t.length>1)p.push(block(`Trending in ${esc(TREND.place())}`,'',shelf(t.slice(1),1)));
-  p.push(recent.length?block('My diary','diary',recent.map((e,n)=>row(e,!n)).join('')):`<section class="block"><div class="empty">${start}</div></section>`);
   const m=memory();if(m)p.push(m);
-  if(sv.length)p.push(block('Saved for later','later',shelf(sv)));
+  if(recent.length){
+    const covers=recent.map(e=>{const i=by[e.id];return`<button data-e="${e.n}"><span class="box">${cv(i,1)}</span><b>${esc(i.t)}</b>${stars(e.stars)}</button>`});
+    p.push(block('Recently logged','data-tab="diary"',`<div class="shelf recent">${covers.join('')}</div>`));
+  }else p.push(`<section class="block"><div class="empty">${start}</div></section>`);
+  if(t.length>1)p.push(block(trendTitle(),'data-trends',shelf(t.slice(1),1)));
+  if(sv.length)p.push(block('Saved for later','data-tab="later"',shelf(sv)));
   p.push('<div style="height:28px"></div>');return p;
 }
 function diary(){
@@ -157,14 +184,29 @@ function diary(){
 }
 function later(){
   const l=S.later.map(it).filter(Boolean);
-  return[`<div class="title"><h1 class="h1">Later</h1>${l.length>1?'<button class="txt" id="pick">Pick for me</button>':''}</div>`,l.length?`<div class="wall" id="lt">${l.map(i=>`<button data-want="${esc(i.id)}"><span class="box">${cv(i,1)}</span><b>${esc(i.t)}</b><span class="sm">${esc(who(i))}</span></button>`).join('')}</div>`:'<div class="empty"><h2 class="h2">Nothing saved</h2><p>Heard about something good? Search for it and tap the bookmark.</p><button class="btn red" data-add>Find something</button></div>'];
+  return[`<div class="title"><h1 class="h1">Later</h1>${l.length>1?'<button class="txt" id="pick">Pick for me</button>':''}</div>`,l.length?`<div class="wall" id="lt">${l.map(i=>`<button data-want="${esc(i.id)}"><span class="box">${cv(i,1)}</span><b>${esc(i.t)}</b><span class="sm">${esc(who(i))}</span></button>`).join('')}</div>`:'<div class="empty"><h2 class="h2">Nothing saved</h2><p>Heard about something good? Search for it and tap the bookmark.</p><button class="btn red" data-search>Find something</button></div>'];
 }
 const thisYear=()=>sorted().filter(e=>e.date.startsWith(YEAR));
+/* Follow the device unless the reader chooses a theme on this phone. */
+const nightMode=matchMedia('(prefers-color-scheme:dark)');
+const themes={system:'System',light:'Light',dark:'Dark'};
+let theme='system';
+try{const saved=localStorage.getItem('samerow.theme');if(Object.hasOwn(themes,saved))theme=saved}catch{}
+function paintTheme(){
+  document.documentElement.dataset.theme=theme==='system'?(nightMode.matches?'dark':'light'):theme;
+  look2();
+}
+nightMode.addEventListener('change',paintTheme);
+paintTheme();
+function chooseTheme(){
+  const choices=Object.entries(themes).map(([key,name])=>`<button data-theme-choice="${key}" aria-pressed="${theme===key}">${name}${theme===key?check:''}</button>`);
+  sheet(`${bar('Appearance')}<div class="opts">${choices.join('')}</div>`,'Appearance',1);
+}
 function you(){
   const y=thisYear(),four=S.four.filter(id=>by[id]&&mine(id)),c=MON.map((m,k)=>[k,y.filter(e=>+e.date.slice(5,7)===k+1)]).filter(x=>x[1].length).reverse(),p=['<div class="title"><h1 class="h1">You</h1></div>'];
   p.push(S.log.length?`<section style="margin-top:12px"><div class="head"><h2 class="h2">Favourites</h2><button class="txt" id="four">${four.length?'Change':'Choose'}</button></div>${four.length?`<div class="four" style="padding:4px var(--m) 0">${four.map(id=>`<button data-e="${mine(id).n}" aria-label="${esc(by[id].t)}">${cv(by[id],1)}</button>`).join('')}</div>`:'<p class="sm" style="padding:0 var(--m)">Up to four things you would tell anyone to try.</p>'}</section>`:'<div class="empty"><p style="margin-top:0">Your favourites and your year show up here once you add a few things.</p><button class="btn red" data-add>Add something</button></div>');
   if(y.length)p.push(`<section class="block"><div class="head"><h2 class="h2">Your ${YEAR}</h2>${y.length>2?'<button class="txt" id="play">Play</button>':''}</div><div class="months">${c.map(([k,l])=>`<button data-go="${YEAR}-${pad(k+1)}" aria-label="${MON[k]}, ${plural(l.length,'thing')}"><span>${MON[k].slice(0,3)}</span><span class="m">${l.map(e=>cv(by[e.id],1)).join('')}</span></button>`).join('')}</div></section>`);
-  p.push(`<section class="opts"><button data-lb="in"><span>Bring in Letterboxd</span>${ico(I.go)}</button>${S.log.some(e=>e.lb)?`<button data-lb="out"><span>Remove the Letterboxd import</span>${ico(I.go)}</button>`:''}${CLOUD.on?`<button data-acct><span>Account</span>${ico(I.go)}</button>`:''}</section>`);
+  p.push(`<section class="opts"><button data-appearance><span>Appearance</span><span class="sm">${themes[theme]}</span>${ico(I.go)}</button><button data-lb="in"><span>Bring in Letterboxd</span>${ico(I.go)}</button>${S.log.some(e=>e.lb)?`<button data-lb="out"><span>Remove the Letterboxd import</span>${ico(I.go)}</button>`:''}${CLOUD.on?`<button data-acct><span>Account</span>${ico(I.go)}</button>`:''}</section>`);
   return p;
 }
 
@@ -217,12 +259,13 @@ const SRC={
  album:async(q,s)=>(await J('https://itunes.apple.com/search?entity=album&limit=14&term='+encodeURIComponent(q),s)).results.filter(m=>m.collectionName&&!/ - (Single|EP)$/.test(m.collectionName)).slice(0,8).map(m=>({id:'a'+m.collectionId,t:m.collectionName,k:'album',by:m.artistName,y:+(m.releaseDate||'').slice(0,4)||0,img:(m.artworkUrl100||'').replace('100x100bb','800x800bb')})),
  book:async(q,s)=>(await J('https://itunes.apple.com/search?entity=ebook&limit=16&term='+encodeURIComponent(q),s)).results.filter(m=>m.trackName&&!/summary|study guide|conversation starters|analysis|workbook|discussion|dicussion/i.test(m.trackName+m.artistName)).slice(0,8).map(m=>({id:'b'+m.trackId,t:m.trackName,k:'book',by:m.artistName,y:+(m.releaseDate||'').slice(0,4)||0,img:(m.artworkUrl100||'').replace('100x100bb','800x800bb')}))
 };
-function finder(){
+function finder(search=false){
   let kind='all',ctl,tm,run=0;
-  const el=sheet(`${bar('What did you finish?')}<div class="find">${ico(I.find)}<label class="sr" for="q">Search films, shows, albums and books</label><input id="q" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" placeholder="Film, show, album or book"></div><div class="kinds" role="group" aria-label="Search in" hidden>${ALL.map(([k,w])=>`<button data-kind="${k}" aria-pressed="${k==='all'}">${w}</button>`).join('')}</div><div class="scroll" id="res" aria-live="polite"></div>`,'Add something',0,{gone:()=>{clearTimeout(tm);ctl?.abort()}});
+  const title=search?(tab==='later'?'Find something to save':'Find a title'):'What did you finish?';
+  const el=sheet(`${bar(title)}<div class="find">${ico(I.find)}<label class="sr" for="q">Search films, shows, albums and books</label><input id="q" type="search" enterkeyhint="search" autocomplete="off" autocorrect="off" placeholder="Film, show, album or book"></div><div class="kinds" role="group" aria-label="Search in" hidden>${ALL.map(([k,w])=>`<button data-kind="${k}" aria-pressed="${k==='all'}">${w}</button>`).join('')}</div><div class="scroll" id="res" aria-live="polite"></div>`,title,0,{gone:()=>{clearTimeout(tm);ctl?.abort()}});
   const res=$('#res',el),q=$('#q',el),tabs=$('.kinds',el),show=h=>{res.innerHTML=h;marks(res)};
-  const hit=i=>{if(!by[i.id])found[i.id]=i;const me=mine(i.id);return`<div class="hit"><button class="go" data-log="${esc(i.id)}">${cv(i,1)}<span><strong>${esc(i.t)}</strong><span class="sm">${esc(i.k==='film'?i.by||i.y||'Film':what(i))}${me?', in your diary':''}</span></span></button><button class="ic" data-save="${esc(i.id)}" aria-label="Save ${esc(i.t)} for later">${ico(I.mark)}</button></div>`};
-  const idle=()=>{const t=trending().filter(i=>!soon(i)),l=S.later.map(it).filter(i=>i&&!t.includes(i)).slice(0,30);tabs.hidden=true;show((t.length?`<div class="lab"><span>Trending in ${esc(TREND.place())}</span></div>${t.map(hit).join('')}`:'')+(l.length?`<div class="lab"><span>Saved for later</span></div>${l.map(hit).join('')}`:'')||'<p class="note">Type a title, an artist or an author.</p>')};
+  const hit=i=>{if(!by[i.id])found[i.id]=i;const me=mine(i.id);return`<div class="hit"><button class="go" ${search?'data-want':'data-log'}="${esc(i.id)}">${cv(i,1)}<span><strong>${esc(i.t)}</strong><span class="sm">${esc(i.k==='film'?i.by||i.y||'Film':what(i))}${me?', in your diary':''}</span></span></button><button class="ic" data-save="${esc(i.id)}" aria-label="Save ${esc(i.t)} for later">${ico(I.mark)}</button></div>`};
+  const idle=()=>{const t=trending().filter(i=>!soon(i)),l=S.later.map(it).filter(i=>i&&!t.includes(i)).slice(0,30);tabs.hidden=true;show((t.length?`<div class="lab"><span>${trendTitle()}</span></div>${t.map(hit).join('')}`:'')+(l.length?`<div class="lab"><span>Saved for later</span></div>${l.map(hit).join('')}`:'')||'<p class="note">Type a title, an artist or an author.</p>')};
   async function look(){
     const v=q.value.trim(),me=++run;ctl?.abort();if(v.length<2)return idle();tabs.hidden=false;
     const kinds=kind==='all'?Object.keys(SRC):[kind],got={};let bad=0;ctl=new AbortController();const{signal}=ctl;
@@ -235,7 +278,7 @@ function finder(){
   }
   q.oninput=()=>{clearTimeout(tm);tm=setTimeout(look,280)};q.onkeydown=e=>{if(e.key==='Enter'){clearTimeout(tm);look();q.blur()}};
   $$('[data-kind]',el).forEach(b=>b.onclick=()=>{kind=b.dataset.kind;$$('[data-kind]',el).forEach(x=>x.setAttribute('aria-pressed',x===b));look()});
-  idle();
+  idle();if(search)q.focus();
 }
 function compose(id,e,sea){
   const i=it(id);by[id]=i;
@@ -308,6 +351,13 @@ document.addEventListener('click',v=>{
   const b=v.target.closest('button,[data-shut]');if(!b)return;const d=b.dataset;
   if('shut'in d)shut();
   else if(d.tab)go(d.tab);
+  else if('appearance'in d)chooseTheme();
+  else if(d.themeChoice){
+    theme=d.themeChoice;try{localStorage.setItem('samerow.theme',theme)}catch{}
+    paintTheme();draw();shut();
+  }
+  else if('search'in d)finder(true);
+  else if('trends'in d)allTrending();
   else if(b.id==='plus'||'add'in d)finder();
   else if(d.fil){filter=d.fil;draw(1);$(`[data-fil="${filter}"]`).focus({preventScroll:true})}
   else if(d.look){look=d.look;try{localStorage.setItem('samerow.look',look)}catch{}draw(1)}
