@@ -4,7 +4,7 @@ import os,re,secrets,shutil,subprocess,zipfile
 A=os.path.dirname(os.path.abspath(__file__));W=os.path.dirname(A);O=os.path.join(A,'build')
 SDK=os.path.expanduser('~/Library/Android/sdk');BT=SDK+'/build-tools/34.0.0/';JAR=SDK+'/platforms/android-34/android.jar'
 JH='/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home';ENV={**os.environ,'JAVA_HOME':JH,'PATH':JH+'/bin:'+os.environ['PATH']}
-CODE,NAME=8,'1.7'
+CODE,NAME=12,'1.11'
 def run(*c):
     r=subprocess.run(c,env=ENV,capture_output=True,text=True)
     if r.returncode:raise SystemExit(f'{os.path.basename(c[0])} failed:\n{r.stdout}\n{r.stderr}')
