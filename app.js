@@ -79,13 +79,10 @@ function draw(top){
   $$('nav [data-tab]').forEach(b=>b.dataset.tab===tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
   const el=$('#v-'+tab),parts=({home,diary,later,you})[tab](),was=el.hidden?tops[tab]||0:el.scrollTop;
   $$('.view').forEach(v=>v.hidden=v!==el);
-  el.classList.toggle('low',!/^<section class="hero/.test(parts[0]));el.classList.toggle('long',S.log.length>250);
-  patch(el,parts);el.scrollTop=top?0:was;marks(el);strip();
+  el.classList.toggle('long',S.log.length>250);
+  patch(el,parts);el.scrollTop=top?0:was;marks(el);look2();
 }
-const go=t=>{tops[tab]=$('#v-'+tab).scrollTop;const same=t===tab;tab=t;draw(same)};
-/* once Home's big picture has scrolled away, the clock needs a plain strip behind it */
-function strip(){const v=$('#v-home'),h=tab==='home'&&$('.hero',v),on=!!h&&v.scrollTop>h.offsetHeight-60,s=$('#strip');if(s.classList.contains('on')!==on){s.classList.toggle('on',on)}look2()}
-$('#v-home').addEventListener('scroll',()=>{const h=$('.hero',$('#v-home')),on=!!h&&$('#v-home').scrollTop>h.offsetHeight-60;if(on!==$('#strip').classList.contains('on'))strip()},{passive:true});
+const go=t=>{tops[tab]=$('#v-'+tab).scrollTop;const same=t===tab;if(same&&t==='diary')selectDay();tab=t;draw(same)};
 /* bookmarks show the same state everywhere */
 const marks=el=>$$('[data-save]',el).forEach(b=>{const on=S.later.includes(b.dataset.save),w=$('span',b);b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);if(w)w.textContent=on?'Saved':'Save'});
 const saveBtn=(i,c='')=>`<button class="btn ${c}" data-save="${esc(i.id)}">${ico(I.mark)}<span>Save</span></button>`;
@@ -107,7 +104,7 @@ function memory(){
   const book=ico('<path d="M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1v14"/>');
   const prompt=`${g.no.length?'Try again. ':''}Which ${KIND[i.k].toLowerCase()} were you writing about?`;
   return`<section class="memory" aria-label="Guess what this was about">
-    <div class="diary-date"><h2>${book}From your diary</h2><time datetime="${esc(x.date)}">${date}</time></div>
+    <div class="diary-date"><h2>${book}Guess the title</h2><time datetime="${esc(x.date)}">${date}</time></div>
     <p class="q">“${esc(x.line)}”</p>${g.won
     ?`<div class="sol">${cv(i,1)}<div><h2 class="h2">${esc(i.t)}</h2><p class="sm">${esc(who(i))}</p>${stars(x.stars)}</div></div><p class="say" role="status">${['You got it first time.','Got it on the second go.'][g.no.length]||'Found it.'}</p><div class="two" style="margin-top:12px"><button class="btn soft" data-e="${x.n}">Open</button><button class="btn soft" data-more>One more</button></div>`
     :`<p class="prompt" role="status">${prompt}</p><div class="four">${options(x).map(o=>`<button data-guess="${esc(o.id)}" aria-label="${esc(o.t)}"${g.no.includes(o.id)?' class="no" aria-disabled="true"':''}>${cv(o,1)}</button>`).join('')}</div>`}</section>`;
@@ -121,37 +118,16 @@ let tr={k:'',l:[]};
 function trending(){const k=[TREND.at,S.log.length,S.later.length].join();if(tr.k!==k)tr={k,l:TREND.list.map(t=>{const i=known(t);if(i!==t){if(!i.rel)i.rel=t.rel}else found[t.id]=t;return i})};return tr.l}
 const soon=i=>!!i.rel&&i.rel>iso(new Date(Date.now()+3*864e5));
 const outs=i=>i.rel?(i.rel>TODAY?'Coming ':'Out ')+fmt(i.rel,{day:'numeric',month:'short'}):String(i.y||'');
-const logos={};
-const homeBar=`<header class="home-bar"><h1 class="brand"><img src="icon/icon.svg" alt="">Same Row</h1><button class="ic" data-search aria-label="Search">${ico(I.find)}</button></header>`;
 const check=ico('<path d="M4.5 12.5 9.5 17 20 6.5"/>');
-function hero(){
-  const i=trending()[0];if(!i)return'';
-  const id=tt(i),e=mine(i.id),later=soon(i);
-  const meta=[i.by||TREND.list[0].by,i.rel&&i.rel>TODAY?outs(i):i.y||TREND.list[0].y,mins(ABOUT.get(i.id)?.t||TREND.list[0].minutes).trim()].filter(Boolean);
-  const action=e?`<button class="btn" data-e="${e.n}">${check}In your diary</button>`:
-    later?'':`<button class="btn" data-log="${esc(i.id)}">${check}${DID.film}</button>`;
-  return`<section class="hero">
-    <div class="art"><img src="${esc(still(i)||i.img)}" alt="" data-p="${esc(i.img)}" onerror="this.onerror=null;this.src=this.dataset.p"></div>
-    ${homeBar}
-    ${id?`<img class="logo" crossorigin="anonymous" src="https://live.metahub.space/logo/medium/${id}/img" alt="${esc(i.t)}" onload="trim(this)" onerror="plain(this)">`:`<h2 class="name">${esc(i.t)}</h2>`}
-    <p class="meta">${esc(meta.join('  ·  '))}</p>
-    <div class="do">${action}${e?'':saveBtn(i,later?'':'soft')}</div>
-    <button class="over" data-want="${esc(i.id)}" aria-label="Open ${esc(i.t)}"></button>
-  </section>`;
-}
-const plain=im=>{const h=document.createElement('h2');h.className='name'+(im.alt.length>16?' long':'');h.textContent=im.alt;im.replaceWith(h)};
-/* title art comes with empty space around it: cut that off so it sits on the margin, and turn black lettering white */
-function trim(im){
-  const done=o=>{im.onload=null;im.src=o.u;im.classList.toggle('pale',o.pale);im.classList.add('ok')},key=im.src;if(logos[key])return done(logos[key]);
-  try{const c=document.createElement('canvas'),w=c.width=Math.min(400,im.naturalWidth),h=c.height=Math.round(w*im.naturalHeight/im.naturalWidth),g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0,w,h);const d=g.getImageData(0,0,w,h).data;let a=w,b=0,t=h,u=0,lum=0,n=0;
-    for(let y=0;y<h;y++)for(let x=0;x<w;x++){const k=(y*w+x)*4;if(d[k+3]>90){a=Math.min(a,x);b=Math.max(b,x);t=Math.min(t,y);u=Math.max(u,y);lum+=.3*d[k]+.59*d[k+1]+.11*d[k+2];n++}}
-    if(b<=a)return plain(im);
-    const f=im.naturalWidth/w,o=document.createElement('canvas');o.width=Math.ceil((b-a+1)*f);o.height=Math.ceil((u-t+1)*f);o.getContext('2d').drawImage(im,a*f,t*f,o.width,o.height,0,0,o.width,o.height);
-    done(logos[key]={u:o.toDataURL(),pale:lum/n<55})}
-  catch{im.onload=null;im.classList.add('ok')}
-}
+const journalIcon=ico('<path d="M5 4h13v16H5zM8 4v16m3-12h4"/>');
+const sun=ico('<circle cx="12" cy="12" r="5"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.6 1.6M18.4 18.4 20 20M4 20l1.6-1.6M18.4 5.6 20 4"/>');
+const moon=ico('<path d="M21 14A9 9 0 0 1 10 3a9.5 9.5 0 1 0 11 11z"/>');
+const homeBar=`<header class="home-bar">
+  <h1 class="brand"><span class="seats-mark" aria-hidden="true"><i></i><i></i><i></i></span>Same Row</h1>
+  <button class="ic" data-switch aria-label="Switch light and dark mode">${sun}${moon}</button>
+  <button class="ic" data-search aria-label="Search">${ico(I.find)}</button>
+</header>`;
 const shelf=(l,sub)=>`<div class="shelf">${l.map(i=>`<button data-want="${esc(i.id)}" style="--r:${i.r||(i.k==='album'?1:.667)}">${cv(i,1)}<b>${esc(i.t)}</b>${sub?`<span class="sm">${esc(outs(i))}</span>`:''}</button>`).join('')}</div>`;
-const row=(e,first)=>{const i=by[e.id];return`<button class="row${first?' first':''}" data-e="${e.n}"><span class="dt"><b>${+e.date.slice(8)}</b><i>${d8(e.date).toLocaleDateString('en-IN',{weekday:'short'})}</i></span><span class="pic">${cv(i,1)}</span><span><strong>${esc(i.t)}</strong>${e.se?`<span class="sm">Season ${e.se}</span>`:''}${e.line?`<span class="ln">${esc(e.line)}</span>`:''}${stars(e.stars)}</span></button>`};
 const block=(t,action,body)=>`<section class="block"><div class="head"><h2 class="h2">${t}</h2>${action?`<button class="txt" ${action}>See all${ico(I.go)}</button>`:''}</div>${body}</section>`;
 const trendTitle=()=>DEMO?'Featured films':`Trending in ${esc(TREND.place())}`;
 function allTrending(){
@@ -159,27 +135,113 @@ function allTrending(){
   sheet(`${bar(title)}<div class="scroll"><div class="wall">${items.join('')}</div></div>`,title);
 }
 const start=`<h2 class="h2">What did you finish last?</h2><p>A film, a show, an album or a book. Add it and write one line about how it was.</p><button class="btn red" data-add>Add it</button><button class="btn soft" data-lb="in">Bring in Letterboxd</button>`;
+/* The spotlight and journal share artwork and open the original entry. */
+function entryArt(i){
+  const wide=still(i);
+  if(wide)return `<span class="land">${cv(i,1)}<img src="${esc(wide)}" alt="" onerror="this.remove()"></span>`;
+  return `<span class="${i.k==='album'?'record':'book-cover'}">${cv(i)}</span>`;
+}
+const entryNote=e=>e.line?`<span class="entry-note">“${esc(e.line)}”</span>`:'';
+function entryTitle(e,large){
+  const i=by[e.id],credit=e.se?`Season ${e.se}`:large&&(i.k==='album'||i.k==='book')?i.by:'';
+  return `<span class="entry-title">${esc(i.t)}${credit?`<span class="sm">${esc(credit)}</span>`:''}</span>`;
+}
+function featured(e,home=false){
+  const date=d8(e.date).toLocaleDateString('en-GB',home?{day:'numeric',month:'short',year:'numeric'}:{weekday:'long',day:'numeric',month:'long'});
+  return `<article class="feature-entry">
+    <div class="entry-date">${home?`<button data-visit="${e.n}">${journalIcon}From your diary</button>`:''}<time datetime="${esc(e.date)}">${date}</time></div>
+    <button data-e="${e.n}">${entryArt(by[e.id])}<span class="entry-heading${by[e.id].t.length>18?' long-title':''}">${entryTitle(e,true)}${stars(e.stars)}</span>${entryNote(e)}</button>
+  </article>`;
+}
+function compactEntry(e){
+  const i=by[e.id],date=`${+e.date.slice(8)} ${MON[+e.date.slice(5,7)-1]}`;
+  return `<button class="compact-entry" data-e="${e.n}">
+    <time class="entry-date" datetime="${esc(e.date)}">${date}</time>
+    <span class="mini">${cv(i,1)}<span>${entryTitle(e,false)}${stars(e.stars)}${entryNote(e)}</span></span>
+  </button>`;
+}
 function home(){
-  const h=hero(),t=trending(),recent=sorted().slice(0,8),sv=S.later.map(it).filter(Boolean).slice(0,10);
-  const p=[h||(TREND.bad?homeBar:`<section class="hero wait" aria-busy="true"><div class="art"></div>${homeBar}</section>`)];
+  const p=[homeBar],log=sorted(),t=trending(),sv=S.later.map(it).filter(Boolean).slice(0,10);
+  const spotlight=log.find(e=>e.line&&still(by[e.id]))||log.find(e=>e.line)||log[0];
+  const films=log.filter(e=>by[e.id].k==='film');
+  if(films.length){
+    const seen=new Set(),posters=[];
+    for(const e of films){
+      if(seen.has(e.id)||e.id===spotlight.id)continue;
+      seen.add(e.id);posters.push(e);
+      if(posters.length===3)break;
+    }
+    if(posters.length<3&&by[spotlight.id].k==='film')posters.push(spotlight);
+    const covers=posters.map(e=>`<button data-e="${e.n}">${cv(by[e.id],1)}<span class="sr">${esc(by[e.id].t)}</span>${stars(e.stars)}</button>`);
+    p.push(block('Your films','data-films',`<div class="poster-row">${covers.join('')}</div>`));
+  }
+  if(spotlight)p.push(featured(spotlight,true));
+  else p.push(`<section class="block"><div class="empty">${start}</div></section>`);
   const w=watching();if(w)p.push(w);
   const m=memory();if(m)p.push(m);
-  if(recent.length){
-    const covers=recent.map(e=>{const i=by[e.id];return`<button data-e="${e.n}"><span class="box">${cv(i,1)}</span><b>${esc(i.t)}</b>${stars(e.stars)}</button>`});
+  if(log.length){
+    const covers=log.slice(0,8).map(e=>{const i=by[e.id];return`<button data-e="${e.n}"><span class="box">${cv(i,1)}</span><b>${esc(i.t)}</b>${stars(e.stars)}</button>`});
     p.push(block('Recently logged','data-tab="diary"',`<div class="shelf recent">${covers.join('')}</div>`));
-  }else p.push(`<section class="block"><div class="empty">${start}</div></section>`);
-  if(t.length>1)p.push(block(trendTitle(),'data-trends',shelf(t.slice(1),1)));
+  }
+  if(t.length)p.push(block(trendTitle(),'data-trends',shelf(t,1)));
   if(sv.length)p.push(block('Saved for later','data-tab="later"',shelf(sv)));
   p.push('<div style="height:28px"></div>');return p;
 }
+
+/* The selected day is local to the view. The full diary stays in chronological order below it. */
+let diaryDay='',pinnedEntry=null;
+function selectDay(date='',entry=null){
+  diaryDay=date;pinnedEntry=entry;
+}
+const tuning=ico('<path d="M3 7h5m4 0h9M3 17h9m4 0h5"/><circle cx="10" cy="7" r="2"/><circle cx="14" cy="17" r="2"/>');
+function diarySettings(){
+  const choices=ALL.map(([k,w])=>`<button data-fil="${k}" aria-pressed="${filter===k}">${w}${filter===k?check:''}</button>`);
+  const views=[['list','Journal'],['grid','Covers']].map(([k,w])=>`<button data-look="${k}" aria-pressed="${look===k}">${ico(I[k])}${w}</button>`);
+  const jump=look==='grid'?'':`<label class="jump-day">Go to date<input type="date" value="${esc(diaryDay||sorted()[0].date)}" max="${TODAY}"></label>`;
+  const el=sheet(`${bar('Diary view')}<div class="scroll"><div class="seg">${views.join('')}</div>${jump}<div class="opts">${choices.join('')}</div></div>`,'Diary view',1);
+  if(jump)$('input',el).onchange=ev=>{
+    const date=ev.target.value;
+    if(date&&date<=TODAY){selectDay(date);draw(true);shut()}
+  };
+
+}
+function week(day,dates){
+  const start=d8(day);start.setDate(start.getDate()-(start.getDay()+6)%7);
+  const days=Array.from({length:7},(_,n)=>{
+    const date=new Date(start);date.setDate(start.getDate()+n);
+    const key=iso(date),name=date.toLocaleDateString('en-GB',{weekday:'short'});
+    return `<button data-day="${key}" class="${dates.has(key)?'has':''}" aria-pressed="${day===key}" aria-label="${name} ${date.getDate()} ${MON[date.getMonth()]}${dates.has(key)?', logged':''}"><span>${name}</span><b>${date.getDate()}</b></button>`;
+  });
+  return `<div class="week">${days.join('')}</div>`;
+}
 function diary(){
-  const list=sorted().filter(e=>filter==='all'||by[e.id].k===filter),g=new Map();
-  list.forEach(e=>{const k=e.date.slice(0,7);g.has(k)?g.get(k).push(e):g.set(k,[e])});
-  const p=[`<div class="title"><h1 class="h1">Diary</h1>${S.log.length?`<div class="seg" role="group" aria-label="Show as"><button data-look="list" aria-pressed="${look==='list'}" aria-label="List">${ico(I.list)}</button><button data-look="grid" aria-pressed="${look==='grid'}" aria-label="Covers">${ico(I.grid)}</button></div>`:''}</div>`];
+  const p=[homeBar];
   if(!S.log.length)return[...p,`<div class="empty">${start}</div>`];
-  p.push(`<div class="kinds" role="group" aria-label="Show">${ALL.map(([k,w])=>`<button data-fil="${k}" aria-pressed="${filter===k}">${w}</button>`).join('')}</div>`);
-  if(!list.length)p.push('<div class="empty"><h2 class="h2">None of these yet</h2><p>Add the last one you finished. It takes a few seconds.</p><button class="btn red" data-add>Add something</button></div>');
-  for(const[k,l]of g)p.push(`<section class="month" data-m="${k}"><div class="mon"><h2 class="h2">${MON[+k.slice(5)-1]}${k.slice(0,4)===YEAR?'':' '+k.slice(0,4)}</h2><span class="sm">${l.length}</span></div>${look==='list'?l.map((e,n)=>row(e,!n)).join(''):`<div class="wall tight">${l.map(e=>`<button data-e="${e.n}" aria-label="${esc(by[e.id].t)}">${cv(by[e.id],1)}</button>`).join('')}</div>`}</section>`);
+  const list=sorted().filter(e=>filter==='all'||by[e.id].k===filter);
+  const day=diaryDay||list[0]?.date||TODAY,month=day.slice(0,7),grid=look==='grid';
+  const label=filter==='all'?'':ALL.find(([k])=>k===filter)[1];
+  p.push(`<div class="journal-month"><h2>${MON[+month.slice(5)-1]}</h2><span>${month.slice(0,4)}</span><button class="ic" data-diary-settings aria-label="Diary view and filters">${tuning}</button></div>`);
+  if(label)p.push(`<button class="reset-filter" data-reset>${label} ${ico(I.x)}</button>`);
+  if(!list.length)return [...p,'<div class="empty"><h2 class="h2">None of these yet</h2><button class="btn red" data-add>Add something</button></div>'];
+  if(!grid){
+    p.push(week(day,new Set(list.map(e=>e.date))));
+    const selected=list.filter(e=>e.date===day);
+    const first=selected.find(e=>e.n===pinnedEntry)||selected[0];
+    if(first)p.push(featured(first),...selected.filter(e=>e!==first).map(compactEntry));
+    else p.push('<p class="no-entry">No entries for this day.</p>');
+  }
+  const groups=new Map();
+  for(const e of list){
+    if(!grid&&e.date===day)continue;
+    const k=e.date.slice(0,7);
+    if(!groups.has(k))groups.set(k,[]);
+    groups.get(k).push(e);
+  }
+  for(const [k,l] of groups){
+    const heading=k===month&&k===list[0].date.slice(0,7)?'':`<div class="mon"><h2>${MON[+k.slice(5)-1]} ${k.slice(0,4)}</h2><span class="sm">${l.length}</span></div>`;
+    const items=grid?`<div class="wall tight">${l.map(e=>`<button data-e="${e.n}" aria-label="${esc(by[e.id].t)}">${cv(by[e.id],1)}</button>`).join('')}</div>`:l.map(compactEntry).join('');
+    p.push(`<section class="month" data-m="${esc(k)}">${heading}${items}</section>`);
+  }
   return p;
 }
 function later(){
@@ -198,6 +260,10 @@ function paintTheme(){
 }
 nightMode.addEventListener('change',paintTheme);
 paintTheme();
+function setTheme(value){
+  theme=value;try{localStorage.setItem('samerow.theme',theme)}catch{}
+  paintTheme();draw();
+}
 function chooseTheme(){
   const choices=Object.entries(themes).map(([key,name])=>`<button data-theme-choice="${key}" aria-pressed="${theme===key}">${name}${theme===key?check:''}</button>`);
   sheet(`${bar('Appearance')}<div class="opts">${choices.join('')}</div>`,'Appearance',1);
@@ -317,11 +383,11 @@ function compose(id,e,sea){
     kept=true;delete drafts[dk];if(e)SHARE.touch([e]);
     /* private unless Everyone was chosen for this very entry */
     const v={stars:n,line:ta.value.replace(/\s+/g,' ').trim(),date};
-    if(e){Object.assign(e,v);if(can){e.priv=!open;if(open){e.pub=true;if(rkey(i))e.rk||=rkey(i)}else{delete e.pub;delete e.rk}}save();draw();shut(2,()=>detail(e))}
-    else{const ne={n:Math.max(0,...S.log.map(x=>x.n))+1,id,at:Date.now(),priv:true,...v,...(se&&{se})};if(tv&&!se&&watchOf(id)){S.watch={...S.watch};delete S.watch[id]}if(can&&open)Object.assign(ne,{pub:true,priv:false},rkey(i)&&{rk:rkey(i)});S.log.push(ne);S.later=S.later.filter(x=>x!==id);save();tops[tab]=$('#v-'+tab).scrollTop;tab='diary';filter='all';draw(date===TODAY);
+    if(e){if(diaryDay===e.date)selectDay(date,e.n);Object.assign(e,v);if(can){e.priv=!open;if(open){e.pub=true;if(rkey(i))e.rk||=rkey(i)}else{delete e.pub;delete e.rk}}save();draw();shut(2,()=>detail(e))}
+    else{const ne={n:Math.max(0,...S.log.map(x=>x.n))+1,id,at:Date.now(),priv:true,...v,...(se&&{se})};if(tv&&!se&&watchOf(id)){S.watch={...S.watch};delete S.watch[id]}if(can&&open)Object.assign(ne,{pub:true,priv:false},rkey(i)&&{rk:rkey(i)});S.log.push(ne);S.later=S.later.filter(x=>x!==id);save();tops[tab]=$('#v-'+tab).scrollTop;tab='diary';filter='all';selectDay(look==='list'?date:'',ne.n);draw(true);
       shut(L.length,()=>toast('Added to your diary','Open',()=>detail(ne)))}
   };
-  if(e)$('#del',el).onclick=()=>{kept=true;SHARE.touch([e]);const at=S.log.indexOf(e);S.log.splice(at,1);save();draw();shut(L.length,()=>toast('Deleted from your diary','Undo',()=>{S.log.splice(at,0,e);save();draw()}))};
+  if(e)$('#del',el).onclick=()=>{kept=true;SHARE.touch([e]);const at=S.log.indexOf(e);S.log.splice(at,1);if(diaryDay===e.date)selectDay();save();draw();shut(L.length,()=>toast('Deleted from your diary','Undo',()=>{S.log.splice(at,0,e);save();draw()}))};
 }
 function favourites(){
   const seen=[...new Set(sorted().map(e=>e.id))];
@@ -352,15 +418,24 @@ document.addEventListener('click',v=>{
   if('shut'in d)shut();
   else if(d.tab)go(d.tab);
   else if('appearance'in d)chooseTheme();
-  else if(d.themeChoice){
-    theme=d.themeChoice;try{localStorage.setItem('samerow.theme',theme)}catch{}
-    paintTheme();draw();shut();
+  else if(d.themeChoice){setTheme(d.themeChoice);shut()}
+  else if('switch'in d)setTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
+  else if('diarySettings'in d)diarySettings();
+  else if('reset'in d){filter='all';selectDay();draw(true)}
+  else if('films'in d){
+    const covers=sorted().filter(e=>by[e.id].k==='film').map(e=>`<button data-e="${e.n}">${cv(by[e.id],1)}<b>${esc(by[e.id].t)}</b>${stars(e.stars)}</button>`);
+    sheet(`${bar('Your films')}<div class="scroll"><div class="wall">${covers.join('')}</div></div>`,'Your films');
   }
+  else if(d.visit){
+    const e=S.log.find(e=>e.n==d.visit);if(!e)return;
+    filter='all';look='list';selectDay(e.date,e.n);tops.diary=0;go('diary');
+  }
+  else if(d.day){selectDay(d.day);draw(true)}
   else if('search'in d)finder(true);
   else if('trends'in d)allTrending();
   else if(b.id==='plus'||'add'in d)finder();
-  else if(d.fil){filter=d.fil;draw(1);$(`[data-fil="${filter}"]`).focus({preventScroll:true})}
-  else if(d.look){look=d.look;try{localStorage.setItem('samerow.look',look)}catch{}draw(1)}
+  else if(d.fil){filter=d.fil;selectDay();draw(true);shut()}
+  else if(d.look){look=d.look;selectDay();try{localStorage.setItem('samerow.look',look)}catch{}draw(true);shut()}
   else if(d.e){b.focus({preventScroll:true});detail(S.log.find(x=>x.n==d.e))}
   else if(d.want){b.focus({preventScroll:true});want(d.want)}
   else if('all'in d){b.previousElementSibling.classList.remove('clamp');b.remove()}
@@ -369,7 +444,7 @@ document.addEventListener('click',v=>{
   else if(d.edit){const e=S.log.find(x=>x.n==d.edit);compose(e.id,e)}
   else if(d.log)compose(d.log);
   else if(d.save){const id=d.save,on=!S.later.includes(id);by[id]=it(id);S.later=on?[id,...S.later]:S.later.filter(x=>x!==id);save();draw();marks(document);if(!b.closest('.hit'))toast(on?'Saved for later':'Removed from Later')}
-  else if(d.go){tops.you=$('#v-you').scrollTop;tab='diary';filter='all';draw(1);const h=$(`[data-m="${d.go}"]`);if(h){$('#v-diary').scrollTop=h.offsetTop;requestAnimationFrame(()=>$('#v-diary').scrollTop=h.offsetTop)}}
+  else if(d.go){tops.you=$('#v-you').scrollTop;tab='diary';filter='all';selectDay();draw(1);const h=$(`[data-m="${d.go}"]`);if(h&&d.go!==sorted()[0]?.date.slice(0,7)){$('#v-diary').scrollTop=h.offsetTop;requestAnimationFrame(()=>$('#v-diary').scrollTop=h.offsetTop)}}
   else if(b.id==='play')story();else if(b.id==='pick')pick();else if(b.id==='four')favourites();
 });
 addEventListener('keydown',e=>{if(e.key==='Escape'&&L.length)shut()});

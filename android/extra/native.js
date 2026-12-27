@@ -11,7 +11,7 @@
       else if(l?.matches('.story'))top=low=true;
       else if(l?.matches('.page'))top=n||!l.matches('.plain')&&!l.querySelector('.cap.on');
       else if(l)top=true; /* a sheet dims what is behind it */
-      else top=n||!!$1('#v-home:not([hidden]) .hero')&&!$1('#strip.on');
+      else top=n;
       const k=top+','+low;if(k!==was){was=k;Android.bars(top,low)}};
     new MutationObserver(bars).observe(box,{childList:true});new MutationObserver(bars).observe($1('#gate'),{childList:true,attributes:true});addEventListener('bars',bars);bars();
   });
