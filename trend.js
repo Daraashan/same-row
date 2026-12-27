@@ -5,7 +5,9 @@ const TREND={
   /* the country comes from the phone's clock and language, never from its location */
   here(){const z=Intl.DateTimeFormat().resolvedOptions().timeZone||'';if(/Kolkata|Calcutta/.test(z))return'IN';const r=(navigator.language||'').split('-').pop();return/^[A-Z]{2}$/.test(r)?r:'IN'},
   place(){try{return new Intl.DisplayNames('en',{type:'region'}).of(this.cc)}catch{return'your country'}},
-  open(){try{const d=JSON.parse(localStorage.getItem(TKEY));if(d&&d.v===1&&d.cc===this.here()&&Array.isArray(d.list)){this.list=d.list;this.at=d.at}}catch{}this.cc=this.here()},
+  open(){
+    if(DEMO){this.list=ITEMS.filter(i=>i.k==='film');return}
+    try{const d=JSON.parse(localStorage.getItem(TKEY));if(d&&d.v===1&&d.cc===this.here()&&Array.isArray(d.list)){this.list=d.list;this.at=d.at}}catch{}this.cc=this.here()},
   /* what the page is, in its own few words: "2026 Marvel Studios film" ends in film, "Indian film actor" and "film series" do not */
   isFilm(t,d){const w=d.split(/,? (?:by|produced|directed|co-directed|based|starring|from|written|of|in|about|set|featuring|with|scheduled) /i)[0].trim();return/\bfilm$/i.test(w)&&!/^(blue|adult) film/i.test(t)&&!/porn|erotic|adult/i.test(d)&&Math.max(...(`${d} ${t}`.match(/\b20\d\d\b/g)||[0]))>=new Date().getFullYear()-1},
   async ask(u){for(let n=0;;n++){try{return await J(u)}catch(e){if(n>2)throw e;await new Promise(r=>setTimeout(r,1500*2**n))}}},
@@ -30,7 +32,7 @@ const TREND={
     const got=await Promise.all(tt.map(id=>J(`https://v3-cinemeta.strem.io/meta/movie/${id}.json`).then(({meta:m})=>{
       if(!m?.name||!m.poster)return null;const rel=(m.released||'').slice(0,10),y=+(m.releaseInfo||m.year||rel).toString().slice(0,4)||0;
       if(rel?rel<old:y<yr)return null;
-      return{id:'f'+id,t:m.name.replace(/\s+/g,' ').trim(),k:'film',by:[].concat(m.director||[])[0]||'',y,rel,img:`https://images.metahub.space/poster/medium/${id}/img`}}).catch(()=>null)));
+      return{id:'f'+id,t:m.name.replace(/\s+/g,' ').trim(),k:'film',by:[].concat(m.director||[])[0]||'',y,rel,minutes:parseInt(m.runtime)||0,img:`https://images.metahub.space/poster/medium/${id}/img`}}).catch(()=>null)));
     return got.filter(Boolean).slice(0,12);
   },
   /* once every 12 hours; what was there before stays on screen meanwhile */

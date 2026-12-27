@@ -20,6 +20,7 @@ for a,b in(('env(safe-area-inset-top)','var(--sat,0px)'),('env(safe-area-inset-b
 wr(S+'/style.css',c)
 for f in('app.js','items.js','letterboxd.js','firebase.js','cloud.js','login.js','trend.js','share.js','watch.js'):shutil.copy(W+'/'+f,S)
 shutil.copy(A+'/extra/native.js',S);shutil.copytree(W+'/fonts',S+'/fonts')
+os.makedirs(S+'/icon');shutil.copy(W+'/icon/icon.svg',S+'/icon/icon.svg')
 # icon, from the same shapes as icon/icon.svg
 def rr(x,y,w,h,r):return f'M{x+r},{y}h{w-2*r}a{r},{r} 0 0 1 {r},{r}v{h-2*r}a{r},{r} 0 0 1 -{r},{r}h-{w-2*r}a{r},{r} 0 0 1 -{r},-{r}v-{h-2*r}a{r},{r} 0 0 1 {r},-{r}z'
 def seat(x):return rr(x,164,368,478,108)+rr(x-16,670,400,184,68)

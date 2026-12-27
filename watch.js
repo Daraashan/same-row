@@ -1,6 +1,6 @@
 /* shows you are part-way through. S.watch holds, for each show, the last episode seen: {s:season, e:episode, at, tv}.
    Seeing one episode means having seen the ones before it. Episode lists come from TVmaze and are kept on the phone */
-const EKEY='samerow.eps',EPS=new Map(get(EKEY)||[]),HR=36e5;
+const EKEY=DEMO?'samerow.demo.eps':'samerow.eps',EPS=new Map(get(EKEY)||[]),HR=36e5;
 const TV='https://static.tvmaze.com/uploads/images/';
 const watchOf=id=>(S.watch||{})[id];
 const tvid=i=>/^s\d+$/.test(i.id)?i.id.slice(1):String(i.tv||watchOf(i.id)?.tv||'');
@@ -39,16 +39,31 @@ function whole(x,s){
 
 /* Home. The order holds still while the app is open, so a tap never moves a card away */
 let line1=null;
+function watchCards(){
+  const w=S.watch||{},ids=Object.keys(w).filter(it);
+  line1=line1?[...ids.filter(x=>!line1.includes(x)),...line1.filter(x=>ids.includes(x))]:ids.sort((a,b)=>w[b].at-w[a].at);
+  return line1.map(id=>{
+    const i=it(id),x=eps(i),e=x?.l[seenN(x.l,w[id])],out=e&&isOut(e);
+    if(x&&(!e||!out&&(!e[5]||e[5]>Date.now()+14*24*HR)))return null;
+    const season=e?x.l.filter(q=>q[0]===e[0]):[],seen=season.indexOf(e);
+    const label=e?`S${e[0]} E${e[1]}${out?(e[2]?' · '+esc(e[2]):''):' · Out '+day1(e)}`:'Open for episodes';
+    const photo=e?.[4]?pic1(e):`<span class="cv" aria-hidden="true"><b>${esc(i.t)}</b>${still(i)||i.img?`<img src="${esc(still(i)||i.img)}" alt="" loading="lazy" onerror="this.remove()">`:''}</span>`;
+    const progress=e?`<span class="progress" role="img" aria-label="${seen} of ${season.length} episodes seen"><i style="width:${100*seen/season.length}%"></i></span>`:'';
+    const tick=out?`<button class="seenit" data-seen="${esc(id)}" aria-label="Mark ${esc(i.t)} season ${e[0]} episode ${e[1]} as seen">${check}</button>`:'';
+    return {out,html:`<div class="now">
+      <button class="pic" data-want="${esc(id)}"><span class="scene">${photo}${progress}</span><strong>${esc(i.t)}</strong><span class="sm">${label}</span></button>
+      ${tick}</div>`};
+  }).filter(Boolean).sort((a,b)=>Number(!!b.out)-Number(!!a.out)).map(c=>c.html);
+}
+const watchTitle='Continue watching';
 function watching(){
-  const w=S.watch||{},ids=Object.keys(w).filter(it);line1=line1?[...ids.filter(x=>!line1.includes(x)),...line1.filter(x=>ids.includes(x))]:ids.sort((a,b)=>w[b].at-w[a].at);
-  const cards=line1.map(id=>{
-    const i=it(id),x=eps(i),name=`<strong>${esc(i.t)}</strong>`;
-    if(!x)return[1,`<div class="now"><button class="pic" data-want="${esc(id)}" aria-label="Open ${esc(i.t)}"><span class="cv" aria-hidden="true"><b>${esc(i.t)}</b>${still(i)?`<img src="${esc(still(i))}" alt="" onerror="this.remove()">`:''}</span></button><div class="ro"><div>${name}<span class="sm">Open it to see your next episode</span></div></div></div>`];
-    const n=seenN(x.l,w[id]),e=x.l[n];if(!e||!isOut(e)&&(!e[5]||e[5]>Date.now()+14*24*HR))return null;
-    const l=x.l.filter(q=>q[0]===e[0]),k=l.indexOf(e),out=isOut(e);
-    return[out?0:1,`<div class="now"><button class="pic" data-want="${esc(id)}" aria-label="Open ${esc(i.t)}">${pic1(e,1)}</button><div class="ro"><div>${name}<span class="sm">S${e[0]} E${e[1]}, ${esc(e[2])}</span></div>${out?`<button class="seenit" data-seen="${esc(id)}" aria-label="Seen ${esc(i.t)} season ${e[0]} episode ${e[1]}">Seen it</button>`:`<span class="sm">Out ${day1(e)}</span>`}</div>${aisle(l,k)}</div>`];
-  }).filter(Boolean).sort((a,b)=>a[0]-b[0]);
-  return cards.length?`<section class="block"><div class="head"><h2 class="h2">Watching</h2></div><div class="shelf nows">${cards.map(c=>c[1]).join('')}</div></section>`:'';
+  const cards=watchCards();
+  return cards.length?block(watchTitle,'data-watching',`<div class="shelf nows">${cards.join('')}</div>`):'';
+}
+function allWatching(){
+  const el=sheet(`${bar(watchTitle)}<div class="scroll watch-list"></div>`,watchTitle);
+  el.eps=()=>{const cards=watchCards();$('.watch-list',el).innerHTML=cards.join('')||'<p class="sm">You are all caught up.</p>'};
+  el.eps();
 }
 
 /* the episode list on a show's page, and the buttons under it */
@@ -106,7 +121,8 @@ async function follow(i){
 }
 document.addEventListener('click',v=>{
   const b=v.target.closest('button');if(!b)return;const d=b.dataset;
-  if(d.seen){const i=it(d.seen),x=eps(i);if(x)mark(i,seenN(x.l,watchOf(i.id))+1)}
+  if('watching'in d)allWatching();
+  else if(d.seen){const i=it(d.seen),x=eps(i);if(x)mark(i,seenN(x.l,watchOf(i.id))+1)}
   else if(d.watch){const i=it(d.watch);if(b.closest('.sheet')){follow(i);shut(L.length,()=>{want(i.id);toast('Tick the last episode you saw')})}else{follow(i);toast('It is on your Home now')}}
   else if(d.unwatch){const i=it(d.unwatch),was=watchOf(i.id),set=w=>{const o={...S.watch};if(w)o[i.id]=w;else delete o[i.id];S.watch=o;save();show1()};set();toast('Taken off your Home','Undo',()=>set({...was,at:Date.now()}))}
   else if(d.rse){const k=d.rse.lastIndexOf(',');compose(d.rse.slice(0,k),null,+d.rse.slice(k+1))}
